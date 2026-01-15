@@ -1,0 +1,56 @@
+# run using:  artillery run fusion-gateway-dev-basic.yml
+config:
+
+  # Platform (A365) Fusion Gateway
+  target: https://usw2.dev-365.altium.com/napi/gateway/graphql/
+  http:
+    timeout: 30
+  
+  variables:
+    # get token from Nexar DEV Portal 
+    token: "<TOKEN>"
+  phases:
+  # use for local test to check it works etc
+    - duration: 300 # 5 minutes
+      arrivalRate: 1 # 1 per second requests
+      name: "local test"
+  plugins:
+    metrics-by-endpoint: {} 
+    expect:
+      reportFailuresAsErrors: true   
+scenarios:
+  - name: 'Query 1'
+    flow:   
+      - post:
+          url: '/' 
+          headers:
+            authorization: 'Bearer {{ token }}'
+          name: 'GetWorkspaces'
+          json:
+            query: |
+              query GetWorkspaces {
+                desWorkspaceInfos {
+                  workspaceId
+                  name
+                  url
+                }
+              }
+          expect:
+            - matchesRegexp: '^{"data":'
+      - post:
+          url: '/' 
+          headers:
+            authorization: 'Bearer {{ token }}'
+          name: 'desWipVariantById'
+          json:
+            query: |
+              query GetVariantById {
+                desWipVariantById(
+                  id: "RGVzV2lwVmFyaWFudApkaHR0cHM6Ly9hbHRpdW0taW5jLTc3NjMuZGV2LTM2NS5hbHRpdW0uY29tL3xBODFEQjA5Ri05RUFCLTRGQkEtQkRFOC0xNEVBQjM0MjVDNEJ8MHxbTm8gVmFyaWF0aW9uc10="
+                ) {
+                  id
+                  name
+                }
+              }         
+          expect:
+            - matchesRegexp: '^{"data":'

@@ -1,0 +1,248 @@
+# run using:  artillery run nexar-gateway-prod.yml
+config:
+  target: https://api.nexar.com/graphql
+  variables:
+    # get token from Nexar PROD Portal 
+    token: "<TOKEN>"
+  phases:
+  # use for local test to check it works etc
+    - duration: 5 # 5 seconds
+      arrivalRate: 1 # 1 per second requests
+      name: "local test"
+  # phase 1
+    - duration: 300
+      arrivalRate: 1
+      rampTo: 10
+      name: "ramp up to 20 VUs every 2s in 5m" 
+  # phase 2
+    - duration: 1500
+      arrivalRate: 10
+      rampTo: 25
+      name: "ramp up to 50 VUs every 2s in 25m" 
+  # phase 3
+    - duration: 180
+      arrivalRate: 25
+      name: "keep 50 VUs every 2s for 3m"
+  # phase 4
+    - duration: 360
+      arrivalRate: 25
+      rampTo: 30
+      name: "ramp up to 60 VUs every 2s in 6m" 
+  # phase 5
+    - duration: 1800
+      arrivalRate: 30
+      rampTo: 50
+      name: "ramp up to 100 VUs every 2s in 30m"
+  # phase 6
+    - duration: 300
+      arrivalRate: 50
+      name: "keep 100 VUs every 2s for 5m"
+  # phase 7
+    - duration: 600
+      arrivalRate: 50
+      rampTo: 0
+      name: "ramp down to 0 VUs every 2s in 10m"
+
+  plugins:
+    metrics-by-endpoint: {} 
+    expect:
+      reportFailuresAsErrors: true   
+scenarios:
+  - name: 'Queries'
+    flow:   
+      - post:
+          url: '/' 
+          headers:
+            authorization: 'Bearer {{ token }}'
+          name: 'SearchForLimit'
+          json:
+            query: |
+              query PartSearch {
+                supSearch(
+                  country: "VN"
+                  distributorApi: false
+                  distributorApiTimeout: "5s"
+                  inStockOnly: false
+                  limit: 1
+                  q: "ic for computer"
+                  start: 0
+                ) {
+                  hits
+                  specsViewAttributeGroups {
+                    name
+                    attributes {
+                      id
+                      name
+                      shortname
+                    }
+                  }
+                  results {
+                    description
+                  }
+                  specAggs(
+                    attributeNames: ["rohs", "reachsvhc"]
+                    attributeSelection: WITH_SUGGESTED
+                    size: 50
+                  ) {
+                    attribute {
+                      id
+                      name
+                      unitsName
+                      unitsSymbol
+                      shortname
+                    }
+                    buckets {
+                      count
+                      floatValue
+                      displayValue
+                    }
+                    min
+                    max
+                  }
+                  manufacturerAgg(size: 40) {
+                    company {
+                      id
+                      name
+                    }
+                    count
+                  }
+                  inStockAgg {
+                    isInStock
+                    count
+                  }
+                  categoryAgg(size: 40) {
+                    category {
+                      id
+                      name
+                    }
+                    count
+                  }
+                  cadLevelAgg {
+                    level
+                    displayName
+                    count
+                  }
+                  contentVaultMetadataAgg {
+                    metadata
+                    count
+                  }
+                }
+              }
+          expect:
+            - matchesRegexp: '^{"data":'
+      - post:
+          url: '/' 
+          headers:
+            authorization: 'Bearer {{ token }}'
+          name: 'SearchForLimit'
+          json:
+            query: |
+              query SupParts {
+                supParts(
+                  country: "VN"
+                  currency: "USD"
+                  distributorApi: false
+                  distributorApiTimeout: "5s"
+                  ids: [
+                    "38903586"
+                    "82367513"
+                    "82367514"
+                    "88252661"
+                    "88252458"
+                    "88253019"
+                    "88254370"
+                    "88252500"
+                    "88252479"
+                    "88284473"
+                  ]
+                ) {
+                  id
+                  category {
+                    id
+                  }
+                  shortDescription
+                  name
+                  mpn
+                  genericMpn
+                  manufacturerUrl
+                  slug
+                  octopartUrl
+                  v3uid
+                  estimatedFactoryLeadDays
+                  manufacturer {
+                    name
+                    id
+                    aliases
+                  }
+                  documentCollections {
+                    name
+                    documents {
+                      url
+                      name
+                    }
+                  }
+                  bestImage {
+                    url
+                    creditString
+                  }
+                  bestDatasheet {
+                    url
+                  }
+                  specs {
+                    attribute {
+                      id
+                      name
+                      shortname
+                    }
+                    value
+                    units
+                  }
+                  sellers(authorizedOnly: false, includeBrokers: false) {
+                    country
+                    isAuthorized
+                    company {
+                      name
+                      id
+                      homepageUrl
+                    }
+                    offers {
+                      id
+                      sku
+                      eligibleRegion
+                      inventoryLevel
+                      packaging
+                      moq
+                      clickUrl
+                      updated
+                      factoryLeadDays
+                      onOrderQuantity
+                      orderMultiple
+                      multipackQuantity
+                      isCustomPricing
+                      prices {
+                        quantity
+                        price
+                        currency
+                        convertedPrice
+                        convertedCurrency
+                        conversionRate
+                      }
+                    }
+                  }
+                  cadModels {
+                    highestLevel
+                    models {
+                      level
+                    }
+                  }
+                  contentVaultMetadata {
+                    vaultId
+                    vaultItemId
+                    hasSymbol
+                    hasFootprint
+                    hasSimulation
+                  }
+                }
+              }
+          expect:
+            - matchesRegexp: '^{"data":'

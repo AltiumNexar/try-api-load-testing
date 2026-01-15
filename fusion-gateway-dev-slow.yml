@@ -1,0 +1,85 @@
+# run using:  artillery run fusion-gateway-dev-slow.yml
+config:
+
+  # Platform (A365) Fusion Gateway
+  target: https://usw2.dev-365.altium.com/napi/gateway/graphql/
+  http:
+    timeout: 20
+  
+  variables:
+    # get token from Nexar DEV Portal 
+    token: "<TOKEN>"
+  phases:
+  # use for local test to check it works etc
+    - duration: 5 # 5 seconds
+      arrivalRate: 1 # 1 per second requests
+      name: "local test"
+  # phase 1
+    - duration: 120
+      arrivalRate: 1
+      rampTo: 5
+      name: "ramp up to 10 VUs every 2s in 2m" 
+  # phase 2
+    - duration: 300
+      arrivalRate: 5
+      rampTo: 10
+      name: "ramp up to 20 VUs every 2s in 5m" 
+  # phase 3
+    - duration: 180
+      arrivalRate: 10
+      name: "keep 20 VUs every 2s for 3m"
+  # phase 4
+    - duration: 360
+      arrivalRate: 10
+      rampTo: 15
+      name: "ramp up to 30 VUs every 2s in 6m" 
+  # phase 5
+    - duration: 300
+      arrivalRate: 15
+      name: "keep 30 VUs every 2s for 5m"
+  # phase 6
+    - duration: 300
+      arrivalRate: 15
+      rampTo: 0
+      name: "ramp down to 0 VUs every 2s in 5m"
+
+  plugins:
+    metrics-by-endpoint: {} 
+    expect:
+      reportFailuresAsErrors: true   
+scenarios:
+  - name: 'Query 1'
+    flow:   
+      - post:
+          url: '/' 
+          headers:
+            authorization: 'Bearer {{ token }}'
+          name: 'GetWorkspaces'
+          json:
+            query: |
+              query GetWorkspaces {
+                desWorkspaceInfos {
+                  workspaceId
+                  name
+                  url
+                }
+              }
+          expect:
+            - matchesRegexp: '^{"data":'
+      - post:
+          url: '/' 
+          headers:
+            authorization: 'Bearer {{ token }}'
+          name: 'desWipVariantById'
+          json:
+            query: |
+              query GetVariantById {
+                desWipVariantById(
+                  id: "RGVzV2lwVmFyaWFudApkaHR0cHM6Ly9hbHRpdW0taW5jLTc3NjMuZGV2LTM2NS5hbHRpdW0uY29tL3xBODFEQjA5Ri05RUFCLTRGQkEtQkRFOC0xNEVBQjM0MjVDNEJ8MHxbTm8gVmFyaWF0aW9uc10="
+                ) {
+                  id
+                  name
+                }
+              }         
+          expect:
+            - matchesRegexp: '^{"data":'
